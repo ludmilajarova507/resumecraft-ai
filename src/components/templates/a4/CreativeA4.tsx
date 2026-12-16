@@ -2,12 +2,14 @@
 
 import type { SectionKey } from "@/lib/types/resume";
 import { HighlightText } from "./HighlightText";
+import { InlineEditableText } from "./InlineEditableText";
 import {
   formatContactsLine,
   getCustomSection,
   getSectionTitle,
   getVisibleSections,
   hasSectionContent,
+  makePatchHelpers,
   type A4TemplateProps,
 } from "./template-utils";
 
@@ -18,15 +20,16 @@ export function CreativeA4({
   style,
   highlights = [],
   showHighlights = false,
+  onPatchData,
 }: A4TemplateProps) {
   const visible = getVisibleSections(data).filter((k) => hasSectionContent(data, k));
   const sideKeys = visible.filter((k) => SIDEBAR_KEYS.has(k));
   const mainKeys = visible.filter((k) => !SIDEBAR_KEYS.has(k));
   const contacts = formatContactsLine(data);
+  const patch = makePatchHelpers(onPatchData);
 
   return (
     <div className="min-h-[1123px] grid grid-cols-[260px_1fr]">
-      {/* Полновысотный акцентный левый сайдбар */}
       <aside
         className="text-white flex flex-col gap-5"
         style={{
@@ -113,23 +116,31 @@ export function CreativeA4({
         ))}
       </aside>
 
-      {/* Правая область с таймлайном */}
       <main
         className="flex flex-col"
         style={{ padding: `${style.pageMarginMm}mm`, gap: `${style.sectionGapPx}px` }}
       >
-        <header className="pb-3 border-b" style={{ borderColor: `${style.textColor}15` }}>
+        <header className="pb-3 border-b" style={{ borderColor: `${style.textColor}15` }} data-a4-block="true">
           <h1 className="a4-heading text-[2.1em] font-bold tracking-tight leading-tight">
-            {data.personal.fullName || "Имя и Фамилия"}
+            <InlineEditableText
+              value={data.personal.fullName}
+              onCommit={patch.fullName}
+              placeholder="Имя и Фамилия"
+            />
           </h1>
           <p className="mt-1 text-[1.12em] font-semibold" style={{ color: style.accentColor }}>
-            {data.targetRole || "Желаемая должность"}
+            <InlineEditableText
+              value={data.targetRole}
+              onCommit={patch.targetRole}
+              placeholder="Желаемая должность"
+            />
           </p>
         </header>
 
         {mainKeys.map((key) => (
           <section key={key}>
             <h2
+              data-a4-heading="true"
               className="a4-heading text-[0.95em] font-bold uppercase tracking-wider mb-2"
               style={{ color: style.accentColor }}
             >
@@ -137,8 +148,14 @@ export function CreativeA4({
             </h2>
 
             {key === "summary" && (
-              <p className="opacity-90">
-                <HighlightText text={data.summary} highlights={highlights} enabled={showHighlights} />
+              <p className="opacity-90" data-a4-block="true">
+                <InlineEditableText
+                  value={data.summary}
+                  onCommit={patch.summary}
+                  multiline
+                  highlights={highlights}
+                  showHighlights={showHighlights}
+                />
               </p>
             )}
 
@@ -148,25 +165,39 @@ export function CreativeA4({
                 style={{ borderColor: `${style.accentColor}40` }}
               >
                 {data.experience.map((exp) => (
-                  <div key={exp.id} className="relative">
+                  <div key={exp.id} data-a4-block="true" className="relative">
                     <span
                       className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white"
                       style={{ backgroundColor: style.accentColor }}
                     />
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-bold">{exp.position}</span>
+                      <span className="font-bold">
+                        <InlineEditableText
+                          value={exp.position}
+                          onCommit={patch.experienceField(exp.id, "position")}
+                          placeholder="Должность"
+                        />
+                      </span>
                       <span className="text-[0.84em] opacity-65 shrink-0">
                         {exp.startDate} — {exp.isCurrent ? "н.в." : exp.endDate}
                       </span>
                     </div>
-                    <div className="text-[0.92em] font-medium opacity-75">{exp.company}</div>
+                    <div className="text-[0.92em] font-medium opacity-75">
+                      <InlineEditableText
+                        value={exp.company}
+                        onCommit={patch.experienceField(exp.id, "company")}
+                        placeholder="Компания"
+                      />
+                    </div>
                     <ul className="mt-1 list-disc pl-4 space-y-0.5 opacity-90">
                       {exp.bullets.map((b) => (
                         <li key={b.id}>
-                          <HighlightText
-                            text={b.text}
+                          <InlineEditableText
+                            value={b.text}
+                            onCommit={patch.bulletText(exp.id, b.id)}
+                            multiline
                             highlights={highlights}
-                            enabled={showHighlights}
+                            showHighlights={showHighlights}
                           />
                         </li>
                       ))}
@@ -181,18 +212,25 @@ export function CreativeA4({
                 {data.projects.map((prj) => (
                   <div
                     key={prj.id}
+                    data-a4-block="true"
                     className="rounded-lg border p-2.5"
                     style={{ borderColor: `${style.accentColor}30` }}
                   >
                     <div className="flex justify-between font-semibold">
-                      <span>{prj.name}</span>
+                      <InlineEditableText
+                        value={prj.name}
+                        onCommit={patch.projectField(prj.id, "name")}
+                        placeholder="Проект"
+                      />
                       <span className="text-[0.84em] opacity-65">{prj.period}</span>
                     </div>
                     <p className="opacity-90 mt-0.5">
-                      <HighlightText
-                        text={prj.description}
+                      <InlineEditableText
+                        value={prj.description}
+                        onCommit={patch.projectField(prj.id, "description")}
+                        multiline
                         highlights={highlights}
-                        enabled={showHighlights}
+                        showHighlights={showHighlights}
                       />
                     </p>
                   </div>
@@ -203,7 +241,12 @@ export function CreativeA4({
             {key === "recommendations" && (
               <div className="space-y-2">
                 {data.recommendations.map((r) => (
-                  <div key={r.id} className="rounded-lg p-2.5" style={{ backgroundColor: style.secondaryColor }}>
+                  <div
+                    key={r.id}
+                    data-a4-block="true"
+                    className="rounded-lg p-2.5"
+                    style={{ backgroundColor: style.secondaryColor }}
+                  >
                     <p className="italic opacity-90">«{r.text}»</p>
                     <p className="text-[0.86em] font-semibold mt-1">
                       {r.author} • {r.position}, {r.company}
@@ -219,7 +262,7 @@ export function CreativeA4({
               return (
                 <div className="space-y-2">
                   {custom.items.map((item) => (
-                    <div key={item.id}>
+                    <div key={item.id} data-a4-block="true">
                       <div className="font-semibold">{item.heading}</div>
                       <p className="opacity-90">{item.description}</p>
                     </div>

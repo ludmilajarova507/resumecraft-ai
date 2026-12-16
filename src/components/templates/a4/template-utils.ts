@@ -4,14 +4,16 @@ import type {
   ResumeStyleConfig,
   SectionKey,
   StandardSectionKey,
+  VacancyHighlight,
 } from "@/lib/types/resume";
 import { STANDARD_SECTION_LABELS } from "@/lib/resume/defaults";
 
 export interface A4TemplateProps {
   data: ResumeData;
   style: ResumeStyleConfig;
-  highlights?: import("@/lib/types/resume").VacancyHighlight[];
+  highlights?: VacancyHighlight[];
   showHighlights?: boolean;
+  onPatchData?: (updater: (prev: ResumeData) => ResumeData) => void;
 }
 
 export function getVisibleSections(data: ResumeData): SectionKey[] {
@@ -70,4 +72,67 @@ export function formatContactsLine(data: ResumeData): string[] {
     items.push(s.label || s.url);
   }
   return items;
+}
+
+export function makePatchHelpers(
+  onPatchData?: (updater: (prev: ResumeData) => ResumeData) => void,
+) {
+  if (!onPatchData) {
+    return {
+      fullName: undefined,
+      targetRole: undefined,
+      summary: undefined,
+      experienceField: () => undefined,
+      bulletText: () => undefined,
+      projectField: () => undefined,
+    };
+  }
+
+  return {
+    fullName: (next: string) =>
+      onPatchData((prev) => ({
+        ...prev,
+        personal: { ...prev.personal, fullName: next },
+      })),
+    targetRole: (next: string) =>
+      onPatchData((prev) => ({
+        ...prev,
+        targetRole: next,
+      })),
+    summary: (next: string) =>
+      onPatchData((prev) => ({
+        ...prev,
+        summary: next,
+      })),
+    experienceField:
+      (expId: string, field: "position" | "company") => (next: string) =>
+        onPatchData((prev) => ({
+          ...prev,
+          experience: prev.experience.map((item) =>
+            item.id === expId ? { ...item, [field]: next } : item,
+          ),
+        })),
+    bulletText: (expId: string, bulletId: string) => (next: string) =>
+      onPatchData((prev) => ({
+        ...prev,
+        experience: prev.experience.map((item) =>
+          item.id === expId
+            ? {
+                ...item,
+                bullets: item.bullets.map((b) =>
+                  b.id === bulletId ? { ...b, text: next } : b,
+                ),
+              }
+            : item,
+        ),
+      })),
+    projectField:
+      (projectId: string, field: "name" | "description") => (next: string) =>
+        onPatchData((prev) => ({
+          ...prev,
+          projects: prev.projects.map((p) =>
+            p.id === projectId ? { ...p, [field]: next } : p,
+          ),
+        })),
+  };
 }

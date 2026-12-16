@@ -2,7 +2,11 @@
 
 import { FONT_PAIR_META } from "@/lib/resume/defaults";
 import { cn } from "@/components/ui/cn";
-import type { ResumeData, ResumeStyleConfig, VacancyHighlight } from "@/lib/types/resume";
+import type {
+  ResumeData,
+  ResumeStyleConfig,
+  VacancyHighlight,
+} from "@/lib/types/resume";
 import { ClassicA4 } from "./ClassicA4";
 import { MinimalA4 } from "./MinimalA4";
 import { CorporateA4 } from "./CorporateA4";
@@ -14,6 +18,7 @@ interface A4TemplateRendererProps {
   style: ResumeStyleConfig;
   highlights?: VacancyHighlight[];
   showHighlights?: boolean;
+  onPatchData?: (updater: (prev: ResumeData) => ResumeData) => void;
 }
 
 export function A4TemplateRenderer({
@@ -21,6 +26,7 @@ export function A4TemplateRenderer({
   style,
   highlights = [],
   showHighlights = false,
+  onPatchData,
 }: A4TemplateRendererProps) {
   const fontClass =
     FONT_PAIR_META.find((item) => item.id === style.fontPair)?.className ??
@@ -42,6 +48,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          onPatchData={onPatchData}
         />
       )}
       {style.templateId === "minimal" && (
@@ -50,6 +57,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          onPatchData={onPatchData}
         />
       )}
       {style.templateId === "corporate" && (
@@ -58,6 +66,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          onPatchData={onPatchData}
         />
       )}
       {style.templateId === "creative" && (
@@ -66,6 +75,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          onPatchData={onPatchData}
         />
       )}
       {style.templateId === "tech" && (
@@ -74,6 +84,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          onPatchData={onPatchData}
         />
       )}
     </div>

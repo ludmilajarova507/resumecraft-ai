@@ -4,18 +4,23 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  BookmarkPlus,
   Download,
   Highlighter,
+  History,
   Redo2,
   Sparkles,
   Undo2,
 } from "lucide-react";
+import { VersionHistoryDrawer } from "@/components/dashboard/VersionHistoryDrawer";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import { computeCompactedStyle } from "@/lib/resume/pagination";
 import { useProjectsStore } from "@/lib/store/projects-store";
 import { A4Canvas } from "./A4Canvas";
 import { AiDrawerPreview } from "./AiDrawerPreview";
@@ -30,12 +35,40 @@ interface EditorWorkspaceProps {
 type SidebarTab = "data" | "sections" | "design";
 type MobilePane = "editor" | "preview" | "ai";
 
+function formatTimeRu(iso: string | null): string {
+  if (!iso) return "";
+  try {
+    return new Intl.DateTimeFormat("ru-RU", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).format(new Date(iso));
+  } catch {
+    return "";
+  }
+}
+
 export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   const { showToast } = useToast();
-  const { projects, updateResumeData, updateStyleConfig, renameProject } =
-    useProjectsStore();
+  const {
+    projects,
+    hydrated,
+    saveStatus,
+    lastSavedAt,
+    history,
+    updateResumeData,
+    updateStyleConfig,
+    renameProject,
+    undo,
+    redo,
+    createSnapshot,
+    restoreSnapshot,
+  } = useProjectsStore();
 
   const project = projects.find((item) => item.id === projectId);
+  const projectHistory = history[projectId];
+  const canUndo = (projectHistory?.past.length ?? 0) > 0;
+  const canRedo = (projectHistory?.future.length ?? 0) > 0;
 
   const [sidebarTab, setSidebarTab] = React.useState<SidebarTab>("data");
   const [mobilePane, setMobilePane] = React.useState<MobilePane>("editor");
@@ -45,6 +78,53 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
     Boolean(project?.vacancyAnalysis),
   );
   const [exportMenuOpen, setExportMenuOpen] = React.useState(false);
+  const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [snapshotModalOpen, setSnapshotModalOpen] = React.useState(false);
+  const [snapshotLabel, setSnapshotLabel] = React.useState("");
+
+  // Глобальные горячие клавиши Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y
+  React.useEffect(() => {
+    if (!project) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTextInput =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable);
+
+      if (isTextInput) return;
+
+      const isMod = event.ctrlKey || event.metaKey;
+      if (!isMod) return;
+
+      if (event.key.toLowerCase() === "z" && !event.shiftKey) {
+        event.preventDefault();
+        if (undo(project.id)) {
+          showToast("Действие отменено", "info");
+        }
+      } else if (
+        (event.key.toLowerCase() === "z" && event.shiftKey) ||
+        event.key.toLowerCase() === "y"
+      ) {
+        event.preventDefault();
+        if (redo(project.id)) {
+          showToast("Действие повторено", "info");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [project, undo, redo, showToast]);
+
+  if (!hydrated && !project) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-sm text-[var(--text-secondary)]">
+        Загрузка проекта из локального хранилища...
+      </div>
+    );
+  }
 
   if (!project) {
     return (
@@ -63,14 +143,20 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   }
 
   const handleCompactOnePage = () => {
-    updateStyleConfig(project.id, {
-      fontSizePt: Math.max(9, Number((project.styleConfig.fontSizePt - 0.5).toFixed(1))),
-      pageMarginMm: Math.max(10, project.styleConfig.pageMarginMm - 2),
-      sectionGapPx: Math.max(10, project.styleConfig.sectionGapPx - 2),
-      lineHeight: Math.max(1.25, Number((project.styleConfig.lineHeight - 0.05).toFixed(2))),
+    updateStyleConfig(project.id, computeCompactedStyle(project.styleConfig), {
+      historyMode: "immediate",
     });
     showToast("Отступы и кегль уплотнены под один лист A4.", "success");
   };
+
+  const saveLabel =
+    saveStatus === "saving"
+      ? "Сохранение..."
+      : saveStatus === "error"
+        ? "Ошибка сохранения"
+        : lastSavedAt
+          ? `Сохранено ${formatTimeRu(lastSavedAt)}`
+          : "Сохранено";
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[var(--bg-canvas)]">
@@ -89,34 +175,66 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             aria-label="Название проекта"
             value={project.title}
             onChange={(e) => renameProject(project.id, e.target.value)}
-            className="h-8 min-w-[120px] max-w-[260px] rounded-md border border-transparent hover:border-[var(--border-subtle)] focus:border-[var(--accent)] bg-transparent px-2 text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none truncate"
+            className="h-8 min-w-[120px] max-w-[240px] rounded-md border border-transparent hover:border-[var(--border-subtle)] focus:border-[var(--accent)] bg-transparent px-2 text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none truncate"
           />
 
-          <Badge variant="success" className="hidden md:inline-flex">
-            Сохранено
+          <Badge
+            variant={
+              saveStatus === "error"
+                ? "danger"
+                : saveStatus === "saving"
+                  ? "warning"
+                  : "success"
+            }
+            className="hidden md:inline-flex"
+          >
+            {saveLabel}
           </Badge>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           <Button
             variant="ghost"
             size="sm"
-            onClick={() =>
-              showToast("История Undo/Redo (до 60 шагов) подключается на Шаге 2.", "info")
-            }
+            disabled={!canUndo}
+            onClick={() => undo(project.id)}
             title="Отменить (Ctrl+Z)"
+            aria-label="Отменить"
           >
             <Undo2 className="h-4 w-4" />
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            onClick={() =>
-              showToast("История Undo/Redo (до 60 шагов) подключается на Шаге 2.", "info")
-            }
+            disabled={!canRedo}
+            onClick={() => redo(project.id)}
             title="Повторить (Ctrl+Shift+Z)"
+            aria-label="Повторить"
           >
             <Redo2 className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSnapshotLabel(`Версия от ${formatTimeRu(new Date().toISOString())}`);
+              setSnapshotModalOpen(true);
+            }}
+            title="Сохранить контрольную точку (снапшот)"
+            className="hidden sm:inline-flex"
+          >
+            <BookmarkPlus className="h-4 w-4" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setHistoryOpen(true)}
+            title="История версий проекта"
+            className="hidden sm:inline-flex"
+          >
+            <History className="h-4 w-4" />
           </Button>
 
           <select
@@ -218,7 +336,6 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
 
       {/* Основная 3-панельная рабочая область */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Левая панель формы, секций и стилей */}
         <section
           className={cn(
             "w-full lg:w-[400px] xl:w-[430px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col min-h-0",
@@ -243,25 +360,30 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             {sidebarTab === "data" && (
               <StepperForm
                 data={project.resumeData}
-                onChange={(updater) => updateResumeData(project.id, updater)}
+                onChange={(updater, opts) =>
+                  updateResumeData(project.id, updater, opts)
+                }
               />
             )}
             {sidebarTab === "sections" && (
               <SectionManager
                 data={project.resumeData}
-                onChange={(updater) => updateResumeData(project.id, updater)}
+                onChange={(updater, opts) =>
+                  updateResumeData(project.id, updater, opts)
+                }
               />
             )}
             {sidebarTab === "design" && (
               <StyleConfigurator
                 style={project.styleConfig}
-                onChange={(patch) => updateStyleConfig(project.id, patch)}
+                onChange={(patch) =>
+                  updateStyleConfig(project.id, patch, { historyMode: "immediate" })
+                }
               />
             )}
           </div>
         </section>
 
-        {/* Центр: живой предпросмотр A4 */}
         <section
           className={cn(
             "flex-1 min-w-0 min-h-0 flex flex-col",
@@ -275,10 +397,12 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             showHighlights={showHighlights}
             zoom={zoom}
             onCompactOnePage={handleCompactOnePage}
+            onPatchData={(updater) =>
+              updateResumeData(project.id, updater, { historyMode: "immediate" })
+            }
           />
         </section>
 
-        {/* Правая панель: AI-ассистент и анализ вакансии */}
         <section
           className={cn(
             "w-full lg:w-[340px] xl:w-[370px] shrink-0 min-h-0",
@@ -297,6 +421,48 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
           />
         </section>
       </div>
+
+      <VersionHistoryDrawer
+        project={historyOpen ? project : null}
+        onClose={() => setHistoryOpen(false)}
+        onRestore={(pid, sid) => {
+          restoreSnapshot(pid, sid);
+          showToast("Версия резюме восстановлена из снапшота.", "success");
+        }}
+      />
+
+      <Modal
+        open={snapshotModalOpen}
+        onClose={() => setSnapshotModalOpen(false)}
+        title="Сохранить контрольную точку"
+        subtitle="Снапшот сохранится в истории версий этого проекта и будет доступен для отката."
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSnapshotModalOpen(false)}>
+              Отмена
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                createSnapshot(project.id, snapshotLabel);
+                setSnapshotModalOpen(false);
+                showToast("Контрольная точка сохранена.", "success");
+              }}
+            >
+              Сохранить снапшот
+            </Button>
+          </>
+        }
+      >
+        <input
+          type="text"
+          value={snapshotLabel}
+          onChange={(e) => setSnapshotLabel(e.target.value)}
+          placeholder="Например: Перед отправкой в Яндекс"
+          className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+        />
+      </Modal>
     </div>
   );
 }

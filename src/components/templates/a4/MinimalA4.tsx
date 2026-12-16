@@ -2,12 +2,14 @@
 
 import type { SectionKey } from "@/lib/types/resume";
 import { HighlightText } from "./HighlightText";
+import { InlineEditableText } from "./InlineEditableText";
 import {
   formatContactsLine,
   getCustomSection,
   getSectionTitle,
   getVisibleSections,
   hasSectionContent,
+  makePatchHelpers,
   type A4TemplateProps,
 } from "./template-utils";
 
@@ -16,42 +18,62 @@ export function MinimalA4({
   style,
   highlights = [],
   showHighlights = false,
+  onPatchData,
 }: A4TemplateProps) {
   const sections = getVisibleSections(data).filter((k) => hasSectionContent(data, k));
   const contacts = formatContactsLine(data);
+  const patch = makePatchHelpers(onPatchData);
 
   const renderRightColumn = (key: SectionKey) => {
     switch (key) {
       case "summary":
         return (
           <p className="opacity-85">
-            <HighlightText text={data.summary} highlights={highlights} enabled={showHighlights} />
+            <InlineEditableText
+              value={data.summary}
+              onCommit={patch.summary}
+              multiline
+              highlights={highlights}
+              showHighlights={showHighlights}
+            />
           </p>
         );
       case "experience":
         return (
           <div className="space-y-3.5">
             {data.experience.map((exp) => (
-              <div key={exp.id}>
+              <div key={exp.id} data-a4-block="true">
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-semibold">{exp.position}</span>
+                  <span className="font-semibold">
+                    <InlineEditableText
+                      value={exp.position}
+                      onCommit={patch.experienceField(exp.id, "position")}
+                      placeholder="Должность"
+                    />
+                  </span>
                   <span className="text-[0.84em] opacity-60 shrink-0">
                     {exp.startDate} — {exp.isCurrent ? "н.в." : exp.endDate}
                   </span>
                 </div>
                 <div className="text-[0.92em] font-medium" style={{ color: style.accentColor }}>
-                  {exp.company}
+                  <InlineEditableText
+                    value={exp.company}
+                    onCommit={patch.experienceField(exp.id, "company")}
+                    placeholder="Компания"
+                  />
                   {exp.location ? `, ${exp.location}` : ""}
                 </div>
                 <ul className="mt-1 space-y-1 opacity-85">
                   {exp.bullets.map((b) => (
                     <li key={b.id} className="flex gap-2">
                       <span className="opacity-40">—</span>
-                      <span>
-                        <HighlightText
-                          text={b.text}
+                      <span className="flex-1">
+                        <InlineEditableText
+                          value={b.text}
+                          onCommit={patch.bulletText(exp.id, b.id)}
+                          multiline
                           highlights={highlights}
-                          enabled={showHighlights}
+                          showHighlights={showHighlights}
                         />
                       </span>
                     </li>
@@ -65,16 +87,22 @@ export function MinimalA4({
         return (
           <div className="space-y-2.5">
             {data.projects.map((prj) => (
-              <div key={prj.id}>
+              <div key={prj.id} data-a4-block="true">
                 <div className="flex justify-between font-semibold">
-                  <span>{prj.name}</span>
+                  <InlineEditableText
+                    value={prj.name}
+                    onCommit={patch.projectField(prj.id, "name")}
+                    placeholder="Проект"
+                  />
                   <span className="text-[0.85em] opacity-60">{prj.period}</span>
                 </div>
                 <p className="opacity-85 mt-0.5">
-                  <HighlightText
-                    text={prj.description}
+                  <InlineEditableText
+                    value={prj.description}
+                    onCommit={patch.projectField(prj.id, "description")}
+                    multiline
                     highlights={highlights}
-                    enabled={showHighlights}
+                    showHighlights={showHighlights}
                   />
                 </p>
               </div>
@@ -160,15 +188,22 @@ export function MinimalA4({
 
   return (
     <div style={{ padding: `${style.pageMarginMm}mm` }} className="h-full">
-      {/* Швейцарская шапка с большим количеством воздуха */}
-      <header className="pb-5 border-b" style={{ borderColor: `${style.textColor}18` }}>
+      <header className="pb-5 border-b" style={{ borderColor: `${style.textColor}18` }} data-a4-block="true">
         <div className="flex items-center justify-between gap-6">
           <div>
             <h1 className="a4-heading text-[2.1em] font-semibold tracking-tight leading-none">
-              {data.personal.fullName || "Имя и Фамилия"}
+              <InlineEditableText
+                value={data.personal.fullName}
+                onCommit={patch.fullName}
+                placeholder="Имя и Фамилия"
+              />
             </h1>
             <p className="mt-2 text-[1.05em] opacity-75">
-              {data.targetRole || "Желаемая должность"}
+              <InlineEditableText
+                value={data.targetRole}
+                onCommit={patch.targetRole}
+                placeholder="Желаемая должность"
+              />
             </p>
           </div>
           {data.personal.photoDataUrl && (
@@ -186,11 +221,11 @@ export function MinimalA4({
         </div>
       </header>
 
-      {/* Асимметричная двухколоночная сетка: метка слева, контент справа */}
       <div className="mt-5 flex flex-col" style={{ gap: `${style.sectionGapPx + 2}px` }}>
         {sections.map((key) => (
-          <section key={key} className="grid grid-cols-[150px_1fr] gap-5 items-start">
+          <section key={key} data-a4-block="true" className="grid grid-cols-[150px_1fr] gap-5 items-start">
             <h2
+              data-a4-heading="true"
               className="a4-heading text-[0.82em] font-semibold uppercase tracking-widest pt-0.5"
               style={{ color: style.accentColor }}
             >
