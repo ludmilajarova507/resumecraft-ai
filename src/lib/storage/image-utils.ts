@@ -75,3 +75,37 @@ export function cropAndCompressImage(
     img.src = imageSrc;
   });
 }
+
+export function compressCoverImage(
+  imageSrc: string,
+  maxWidth = 960,
+  quality = 0.82,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+      const targetW = Math.round(img.width * scale);
+      const targetH = Math.round(img.height * scale);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Canvas недоступен в браузере."));
+        return;
+      }
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, targetW, targetH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => reject(new Error("Не удалось обработать обложку проекта."));
+    img.src = imageSrc;
+  });
+}

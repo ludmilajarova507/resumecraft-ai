@@ -14,6 +14,7 @@ import {
   saveProjectToDb,
 } from "@/lib/storage/indexeddb";
 import type {
+  PortfolioConfig,
   ResumeData,
   ResumeProject,
   ResumeSnapshot,
@@ -65,6 +66,10 @@ interface ProjectsStoreState {
     id: string,
     patch: Partial<ResumeStyleConfig>,
     options?: { historyMode?: HistoryMode },
+  ) => void;
+  updatePortfolioConfig: (
+    id: string,
+    patch: Partial<PortfolioConfig>,
   ) => void;
 
   undo: (projectId: string) => boolean;
@@ -372,6 +377,21 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => {
             ? {
                 ...item,
                 styleConfig: { ...item.styleConfig, ...patch },
+                updatedAt: new Date().toISOString(),
+              }
+            : item,
+        ),
+      }));
+      scheduleProjectSave(id);
+    },
+
+    updatePortfolioConfig: (id, patch) => {
+      set((state) => ({
+        projects: state.projects.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                portfolioConfig: { ...item.portfolioConfig, ...patch },
                 updatedAt: new Date().toISOString(),
               }
             : item,

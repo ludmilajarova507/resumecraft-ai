@@ -189,12 +189,6 @@ export function DashboardClient() {
                   setCreateOpen(true);
                 }}
                 onOpenHistory={(p) => setHistoryProjectId(p.id)}
-                onOpenPortfolioNotice={(p) =>
-                  showToast(
-                    `Конструктор мини-сайта для «${p.title}» подключается на Шаге 5.`,
-                    "info",
-                  )
-                }
                 onDelete={(p) => setDeleteTarget(p)}
               />
             ))}

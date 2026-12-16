@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BookmarkPlus,
   Download,
+  Globe,
   Highlighter,
   History,
   Redo2,
@@ -313,6 +314,17 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
               </div>
             )}
           </div>
+
+          <Link href={`/portfolio/${project.id}`}>
+            <Button
+              variant="outline"
+              size="sm"
+              title="Открыть конструктор мини-сайта портфолио"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Портфолио</span>
+            </Button>
+          </Link>
 
           <Button
             variant={aiOpen ? "secondary" : "primary"}

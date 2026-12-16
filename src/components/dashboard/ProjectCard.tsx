@@ -26,7 +26,6 @@ interface ProjectCardProps {
   onDuplicate: (project: ResumeProject) => void;
   onCreateVacancyVersion: (project: ResumeProject) => void;
   onOpenHistory: (project: ResumeProject) => void;
-  onOpenPortfolioNotice: (project: ResumeProject) => void;
   onDelete: (project: ResumeProject) => void;
 }
 
@@ -49,7 +48,6 @@ export function ProjectCard({
   onDuplicate,
   onCreateVacancyVersion,
   onOpenHistory,
-  onOpenPortfolioNotice,
   onDelete,
 }: ProjectCardProps) {
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -198,15 +196,16 @@ export function ProjectCard({
             <History className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Версии</span>
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => onOpenPortfolioNotice(project)}
-            title="Конструктор мини-сайта портфолио"
-          >
-            <Globe className="h-3.5 w-3.5" />
-            <span>Портфолио</span>
-          </Button>
+          <Link href={`/portfolio/${project.id}`}>
+            <Button
+              variant="secondary"
+              size="sm"
+              title="Конструктор мини-сайта портфолио"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>Портфолио</span>
+            </Button>
+          </Link>
           <Link href={`/editor/${project.id}`}>
             <Button variant="primary" size="sm">
               <PenTool className="h-3.5 w-3.5" />
