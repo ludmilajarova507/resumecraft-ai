@@ -158,3 +158,95 @@ ${vacancyText?.trim() ? `ОПИСАНИЕ ВАКАНСИИ:\n${vacancyText.trim(
 
   return { systemPrompt, userPrompt };
 }
+
+export function buildVacancyAnalyzePrompts({
+  resumeCorpus,
+  vacancyText,
+}: {
+  resumeCorpus: string;
+  vacancyText: string;
+}): { systemPrompt: string; userPrompt: string } {
+  const systemPrompt = `Ты — строгий HR-аналитик и ATS-система оценки кандидатов.
+${ANTI_HALLUCINATION_RULES}
+
+Дополнительные требования к анализу вакансии:
+- Оцени реальное соответствие резюме требованиям вакансии по шкале 0..100%.
+- Будь объективным: не завышай процент, если отсутствуют обязательные требования.
+- В highlights в поле matchedText указывай ТОЧНУЮ дословную подстроку (1–4 слова), которая буквально присутствует в тексте резюме (например: "TypeScript", "Next.js App Router", "LCP", "Playwright"), чтобы интерфейс мог подсветить её на листе A4.
+
+Формат ответа (строго JSON):
+{
+  "vacancyTitle": "Короткое название должности / компании из вакансии",
+  "matchPercent": 82,
+  "breakdown": {
+    "skillsScore": 80,
+    "experienceScore": 85,
+    "atsScore": 81
+  },
+  "matchedRequirements": ["Совпавшее требование 1", "Совпавшее требование 2"],
+  "missingRequirements": ["Недостающий навык/требование 1"],
+  "atsRecommendations": ["Конкретная ATS-рекомендация 1", "Конкретная ATS-рекомендация 2"],
+  "highlights": [
+    {
+      "sectionKey": "experience",
+      "matchedText": "точная подстрока из резюме",
+      "requirement": "Совпавшее требование 1",
+      "reason": "Почему этот фрагмент подтверждает требование"
+    }
+  ]
+}`;
+
+  const userPrompt = `РЕЗЮМЕ КАНДИДАТА:
+${resumeCorpus}
+
+ТЕКСТ ВАКАНСИИ:
+${vacancyText}`;
+
+  return { systemPrompt, userPrompt };
+}
+
+export function buildVacancyAdaptPrompts({
+  fields,
+  resumeCorpus,
+  vacancyText,
+  atsRecommendations,
+}: {
+  fields: FlatResumeField[];
+  resumeCorpus: string;
+  vacancyText: string;
+  atsRecommendations: string[];
+}): { systemPrompt: string; userPrompt: string } {
+  const systemPrompt = `Ты — карьерный редактор, адаптирующий существующее резюме под конкретную вакансию для прохождения ATS и рекрутера.
+${ANTI_HALLUCINATION_RULES}
+
+Дополнительные правила адаптации:
+- Переформулируй targetRole, summary, пункты опыта и описания проектов так, чтобы они точнее отражали релевантный опыт кандидата в терминах вакансии.
+- СТРОГО ЗАПРЕЩЕНО вписывать недостающие технологии и навыки, если кандидат с ними не работал! Адаптируй только подачу реально существующего опыта.
+
+Формат ответа (строго JSON):
+{
+  "summary": "Что адаптировано под вакансию (1–2 предложения)",
+  "changes": [
+    {
+      "fieldPath": "точный fieldPath из входного списка",
+      "after": "адаптированный текст",
+      "reason": "Как это усиливает совпадение с вакансией"
+    }
+  ],
+  "warnings": ["опционально: какие требования вакансии не покрыты реальным опытом"]
+}`;
+
+  const userPrompt = `ВАКАНСИЯ:
+${vacancyText}
+
+ATS-РЕКОМЕНДАЦИИ:
+${atsRecommendations.join("\n") || "Нет"}
+
+ФАКТИЧЕСКИЙ ТЕКСТ РЕЗЮМЕ:
+${resumeCorpus}
+
+ПОЛЯ ДЛЯ АДАПТАЦИИ:
+${JSON.stringify(fields, null, 2)}`;
+
+  return { systemPrompt, userPrompt };
+}

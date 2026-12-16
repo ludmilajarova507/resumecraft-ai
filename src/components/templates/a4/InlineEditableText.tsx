@@ -14,6 +14,7 @@ interface InlineEditableTextProps {
   style?: React.CSSProperties;
   highlights?: VacancyHighlight[];
   showHighlights?: boolean;
+  activeRequirement?: string | null;
   ariaLabel?: string;
 }
 
@@ -26,6 +27,7 @@ export function InlineEditableText({
   style,
   highlights = [],
   showHighlights = false,
+  activeRequirement = null,
   ariaLabel,
 }: InlineEditableTextProps) {
   const [editing, setEditing] = React.useState(false);
@@ -69,6 +71,7 @@ export function InlineEditableText({
           text={value || placeholder}
           highlights={highlights}
           enabled={showHighlights}
+          activeRequirement={activeRequirement}
         />
       </span>
     );
@@ -152,6 +155,7 @@ export function InlineEditableText({
         text={value || placeholder}
         highlights={highlights}
         enabled={showHighlights}
+        activeRequirement={activeRequirement}
       />
     </span>
   );

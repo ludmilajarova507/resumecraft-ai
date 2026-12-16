@@ -19,6 +19,7 @@ import type {
   ResumeSnapshot,
   ResumeStyleConfig,
   TemplateId,
+  VacancyAnalysis,
 } from "@/lib/types/resume";
 
 export type HistoryMode = "immediate" | "debounced" | "none";
@@ -70,6 +71,12 @@ interface ProjectsStoreState {
   redo: (projectId: string) => boolean;
   createSnapshot: (projectId: string, label: string) => void;
   restoreSnapshot: (projectId: string, snapshotId: string) => void;
+  setVacancyAnalysis: (projectId: string, analysis: VacancyAnalysis | null) => void;
+  cloneAsVacancyVersion: (
+    projectId: string,
+    vacancyTitle: string,
+    analysis: VacancyAnalysis | null,
+  ) => ResumeProject | null;
 }
 
 const MAX_HISTORY_STEPS = 60;
@@ -507,6 +514,60 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => {
         ),
       }));
       scheduleProjectSave(projectId);
+    },
+
+    setVacancyAnalysis: (projectId, analysis) => {
+      set((state) => ({
+        projects: state.projects.map((item) =>
+          item.id === projectId
+            ? {
+                ...item,
+                vacancyAnalysis: analysis,
+                targetVacancyLabel:
+                  item.targetVacancyLabel || (analysis ? analysis.vacancyTitle : null),
+                updatedAt: new Date().toISOString(),
+              }
+            : item,
+        ),
+      }));
+      scheduleProjectSave(projectId);
+    },
+
+    cloneAsVacancyVersion: (projectId, vacancyTitle, analysis) => {
+      const source = get().projects.find((item) => item.id === projectId);
+      if (!source) return null;
+      const now = new Date().toISOString();
+      const cleanLabel = vacancyTitle.trim() || "Целевая вакансия";
+      const cloned: ResumeProject = {
+        ...cloneData(source),
+        id: makeId("prj"),
+        title: `${source.resumeData.personal.fullName || source.title} • ${cleanLabel}`,
+        parentProjectId: source.parentProjectId ?? source.id,
+        targetVacancyLabel: cleanLabel,
+        vacancyAnalysis: analysis ? cloneData(analysis) : null,
+        snapshots: [
+          {
+            id: makeId("snap"),
+            label: `Ответвление под «${cleanLabel}»`,
+            createdAt: now,
+            templateId: source.styleConfig.templateId,
+            resumeData: cloneData(source.resumeData),
+            styleConfig: cloneData(source.styleConfig),
+          },
+        ],
+        publishedSlug: null,
+        editToken: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      set((state) => ({
+        projects: [cloned, ...state.projects],
+        saveStatus: "saving",
+      }));
+      void saveProjectToDb(cloned)
+        .then(() => set({ saveStatus: "saved", lastSavedAt: new Date().toISOString() }))
+        .catch(() => set({ saveStatus: "error" }));
+      return cloned;
     },
   };
 });

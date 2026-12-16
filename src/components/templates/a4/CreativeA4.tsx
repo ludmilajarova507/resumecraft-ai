@@ -20,6 +20,7 @@ export function CreativeA4({
   style,
   highlights = [],
   showHighlights = false,
+  activeRequirement = null,
   onPatchData,
 }: A4TemplateProps) {
   const visible = getVisibleSections(data).filter((k) => hasSectionContent(data, k));
@@ -72,7 +73,12 @@ export function CreativeA4({
                     key={s.id}
                     className="rounded-md bg-white/15 px-2 py-0.5 text-[0.84em] font-medium"
                   >
-                    <HighlightText text={s.name} highlights={highlights} enabled={showHighlights} />
+                    <HighlightText
+                      text={s.name}
+                      highlights={highlights}
+                      enabled={showHighlights}
+                      activeRequirement={activeRequirement}
+                    />
                   </span>
                 ))}
               </div>
@@ -155,6 +161,7 @@ export function CreativeA4({
                   multiline
                   highlights={highlights}
                   showHighlights={showHighlights}
+                  activeRequirement={activeRequirement}
                 />
               </p>
             )}
@@ -198,6 +205,7 @@ export function CreativeA4({
                             multiline
                             highlights={highlights}
                             showHighlights={showHighlights}
+                            activeRequirement={activeRequirement}
                           />
                         </li>
                       ))}
@@ -231,6 +239,7 @@ export function CreativeA4({
                         multiline
                         highlights={highlights}
                         showHighlights={showHighlights}
+                        activeRequirement={activeRequirement}
                       />
                     </p>
                   </div>

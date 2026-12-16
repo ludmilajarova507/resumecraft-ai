@@ -13,6 +13,7 @@ export interface A4TemplateProps {
   style: ResumeStyleConfig;
   highlights?: VacancyHighlight[];
   showHighlights?: boolean;
+  activeRequirement?: string | null;
   onPatchData?: (updater: (prev: ResumeData) => ResumeData) => void;
 }
 

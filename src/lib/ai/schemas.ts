@@ -82,3 +82,49 @@ export const CoverLetterOutputSchema = z.object({
   body: z.string().min(40).max(5000),
   signOff: z.string().min(2).max(200),
 });
+
+export const VacancyAnalyzeRequestSchema = z.object({
+  resumeData: ResumePayloadMinimalSchema,
+  vacancyText: z
+    .string()
+    .trim()
+    .min(20, "Вставьте описание вакансии (минимум 20 символов)")
+    .max(20000),
+  providerMode: ProviderModeSchema,
+});
+
+export const VacancyAnalyzeOutputSchema = z.object({
+  vacancyTitle: z.string().min(2).max(180),
+  matchPercent: z.number().min(0).max(100),
+  breakdown: z.object({
+    skillsScore: z.number().min(0).max(100),
+    experienceScore: z.number().min(0).max(100),
+    atsScore: z.number().min(0).max(100),
+  }),
+  matchedRequirements: z.array(z.string().min(1)).max(25),
+  missingRequirements: z.array(z.string().min(1)).max(20),
+  atsRecommendations: z.array(z.string().min(1)).max(10),
+  highlights: z
+    .array(
+      z.object({
+        sectionKey: z.string().min(1),
+        matchedText: z.string().min(2).max(120),
+        requirement: z.string().min(1).max(180),
+        reason: z.string().min(1).max(240),
+      }),
+    )
+    .max(30)
+    .default([]),
+});
+
+export const VacancyAdaptRequestSchema = z.object({
+  resumeData: ResumePayloadMinimalSchema,
+  vacancyText: z
+    .string()
+    .trim()
+    .min(20, "Вставьте описание вакансии (минимум 20 символов)")
+    .max(20000),
+  missingRequirements: z.array(z.string()).optional().default([]),
+  atsRecommendations: z.array(z.string()).optional().default([]),
+  providerMode: ProviderModeSchema,
+});

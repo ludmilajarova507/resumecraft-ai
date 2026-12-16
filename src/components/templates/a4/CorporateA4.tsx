@@ -26,6 +26,7 @@ export function CorporateA4({
   style,
   highlights = [],
   showHighlights = false,
+  activeRequirement = null,
   onPatchData,
 }: A4TemplateProps) {
   const visible = getVisibleSections(data).filter((k) => hasSectionContent(data, k));
@@ -45,6 +46,7 @@ export function CorporateA4({
               multiline
               highlights={highlights}
               showHighlights={showHighlights}
+              activeRequirement={activeRequirement}
             />
           </p>
         );
@@ -82,6 +84,7 @@ export function CorporateA4({
                         multiline
                         highlights={highlights}
                         showHighlights={showHighlights}
+                        activeRequirement={activeRequirement}
                       />
                     </li>
                   ))}
@@ -115,6 +118,7 @@ export function CorporateA4({
                     multiline
                     highlights={highlights}
                     showHighlights={showHighlights}
+                    activeRequirement={activeRequirement}
                   />
                 </p>
                 {prj.techStack.length > 0 && (
@@ -152,7 +156,12 @@ export function CorporateA4({
               <div key={s.id}>
                 <div className="flex justify-between text-[0.9em]">
                   <span className="font-medium">
-                    <HighlightText text={s.name} highlights={highlights} enabled={showHighlights} />
+                    <HighlightText
+                      text={s.name}
+                      highlights={highlights}
+                      enabled={showHighlights}
+                      activeRequirement={activeRequirement}
+                    />
                   </span>
                   {s.level && <span className="opacity-60">{s.level}/5</span>}
                 </div>

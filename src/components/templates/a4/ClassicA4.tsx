@@ -18,6 +18,7 @@ export function ClassicA4({
   style,
   highlights = [],
   showHighlights = false,
+  activeRequirement = null,
   onPatchData,
 }: A4TemplateProps) {
   const sections = getVisibleSections(data).filter((k) => hasSectionContent(data, k));
@@ -36,6 +37,7 @@ export function ClassicA4({
               ariaLabel="Профессиональное описание"
               highlights={highlights}
               showHighlights={showHighlights}
+              activeRequirement={activeRequirement}
             />
           </p>
         );
@@ -77,6 +79,7 @@ export function ClassicA4({
                           placeholder="Опишите достижение..."
                           highlights={highlights}
                           showHighlights={showHighlights}
+                          activeRequirement={activeRequirement}
                         />
                       </li>
                     ))}
@@ -109,6 +112,7 @@ export function ClassicA4({
                     multiline
                     highlights={highlights}
                     showHighlights={showHighlights}
+                    activeRequirement={activeRequirement}
                   />
                 </p>
                 {prj.techStack.length > 0 && (
@@ -125,7 +129,12 @@ export function ClassicA4({
           <p className="opacity-90 leading-relaxed" data-a4-block="true">
             {data.skills.map((s, idx) => (
               <span key={s.id}>
-                <HighlightText text={s.name} highlights={highlights} enabled={showHighlights} />
+                <HighlightText
+                  text={s.name}
+                  highlights={highlights}
+                  enabled={showHighlights}
+                  activeRequirement={activeRequirement}
+                />
                 {idx < data.skills.length - 1 ? " • " : ""}
               </span>
             ))}

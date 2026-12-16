@@ -18,6 +18,7 @@ export function TechA4({
   style,
   highlights = [],
   showHighlights = false,
+  activeRequirement = null,
   onPatchData,
 }: A4TemplateProps) {
   const sections = getVisibleSections(data).filter((k) => hasSectionContent(data, k));
@@ -35,6 +36,7 @@ export function TechA4({
               multiline
               highlights={highlights}
               showHighlights={showHighlights}
+              activeRequirement={activeRequirement}
             />
           </p>
         );
@@ -51,7 +53,12 @@ export function TechA4({
                   color: style.accentColor,
                 }}
               >
-                <HighlightText text={s.name} highlights={highlights} enabled={showHighlights} />
+                <HighlightText
+                  text={s.name}
+                  highlights={highlights}
+                  enabled={showHighlights}
+                  activeRequirement={activeRequirement}
+                />
               </span>
             ))}
           </div>
@@ -101,6 +108,7 @@ export function TechA4({
                           multiline
                           highlights={highlights}
                           showHighlights={showHighlights}
+                          activeRequirement={activeRequirement}
                         />
                       </span>
                     </li>
@@ -137,6 +145,7 @@ export function TechA4({
                       multiline
                       highlights={highlights}
                       showHighlights={showHighlights}
+                      activeRequirement={activeRequirement}
                     />
                   </p>
                 </div>

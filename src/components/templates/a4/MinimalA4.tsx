@@ -18,6 +18,7 @@ export function MinimalA4({
   style,
   highlights = [],
   showHighlights = false,
+  activeRequirement = null,
   onPatchData,
 }: A4TemplateProps) {
   const sections = getVisibleSections(data).filter((k) => hasSectionContent(data, k));
@@ -35,6 +36,7 @@ export function MinimalA4({
               multiline
               highlights={highlights}
               showHighlights={showHighlights}
+              activeRequirement={activeRequirement}
             />
           </p>
         );
@@ -74,6 +76,7 @@ export function MinimalA4({
                           multiline
                           highlights={highlights}
                           showHighlights={showHighlights}
+                          activeRequirement={activeRequirement}
                         />
                       </span>
                     </li>
@@ -103,6 +106,7 @@ export function MinimalA4({
                     multiline
                     highlights={highlights}
                     showHighlights={showHighlights}
+                    activeRequirement={activeRequirement}
                   />
                 </p>
               </div>
@@ -118,7 +122,12 @@ export function MinimalA4({
                 className="rounded px-2 py-0.5 text-[0.86em] border"
                 style={{ borderColor: `${style.textColor}22` }}
               >
-                <HighlightText text={s.name} highlights={highlights} enabled={showHighlights} />
+                <HighlightText
+                  text={s.name}
+                  highlights={highlights}
+                  enabled={showHighlights}
+                  activeRequirement={activeRequirement}
+                />
               </span>
             ))}
           </div>

@@ -18,6 +18,7 @@ interface A4TemplateRendererProps {
   style: ResumeStyleConfig;
   highlights?: VacancyHighlight[];
   showHighlights?: boolean;
+  activeRequirement?: string | null;
   onPatchData?: (updater: (prev: ResumeData) => ResumeData) => void;
 }
 
@@ -26,6 +27,7 @@ export function A4TemplateRenderer({
   style,
   highlights = [],
   showHighlights = false,
+  activeRequirement = null,
   onPatchData,
 }: A4TemplateRendererProps) {
   const fontClass =
@@ -48,6 +50,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          activeRequirement={activeRequirement}
           onPatchData={onPatchData}
         />
       )}
@@ -57,6 +60,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          activeRequirement={activeRequirement}
           onPatchData={onPatchData}
         />
       )}
@@ -66,6 +70,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          activeRequirement={activeRequirement}
           onPatchData={onPatchData}
         />
       )}
@@ -75,6 +80,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          activeRequirement={activeRequirement}
           onPatchData={onPatchData}
         />
       )}
@@ -84,6 +90,7 @@ export function A4TemplateRenderer({
           style={style}
           highlights={highlights}
           showHighlights={showHighlights}
+          activeRequirement={activeRequirement}
           onPatchData={onPatchData}
         />
       )}

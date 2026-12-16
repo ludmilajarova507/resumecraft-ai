@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BookmarkPlus,
@@ -50,6 +51,7 @@ function formatTimeRu(iso: string | null): string {
 }
 
 export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
+  const router = useRouter();
   const { showToast } = useToast();
   const {
     projects,
@@ -64,6 +66,8 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
     redo,
     createSnapshot,
     restoreSnapshot,
+    setVacancyAnalysis,
+    cloneAsVacancyVersion,
   } = useProjectsStore();
 
   const project = projects.find((item) => item.id === projectId);
@@ -77,6 +81,9 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   const [zoom, setZoom] = React.useState<"fit" | number>("fit");
   const [showHighlights, setShowHighlights] = React.useState(
     Boolean(project?.vacancyAnalysis),
+  );
+  const [activeRequirement, setActiveRequirement] = React.useState<string | null>(
+    null,
   );
   const [exportMenuOpen, setExportMenuOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
@@ -396,6 +403,7 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             style={project.styleConfig}
             highlights={project.vacancyAnalysis?.highlights ?? []}
             showHighlights={showHighlights}
+            activeRequirement={activeRequirement}
             zoom={zoom}
             onCompactOnePage={handleCompactOnePage}
             onPatchData={(updater) =>
@@ -415,10 +423,28 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
           )}
         >
           <AiDrawerPreview
+            projectId={project.id}
             resumeData={project.resumeData}
             vacancyAnalysis={project.vacancyAnalysis}
             showHighlights={showHighlights}
+            activeRequirement={activeRequirement}
+            onSelectRequirement={setActiveRequirement}
             onToggleHighlights={() => setShowHighlights((v) => !v)}
+            onEnableHighlights={() => setShowHighlights(true)}
+            onSaveVacancyAnalysis={(analysis) =>
+              setVacancyAnalysis(project.id, analysis)
+            }
+            onCreateVacancyVersion={(vacancyTitle, analysis) => {
+              const cloned = cloneAsVacancyVersion(
+                project.id,
+                vacancyTitle,
+                analysis,
+              );
+              if (cloned) {
+                showToast(`Создана версия «${cloned.title}».`, "success");
+                router.push(`/editor/${cloned.id}`);
+              }
+            }}
             onApplyDiff={(changes, actionTitle) => {
               createSnapshot(project.id, `До AI: ${actionTitle}`);
               updateResumeData(

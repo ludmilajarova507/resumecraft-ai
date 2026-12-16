@@ -1,19 +1,21 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "@/components/ui/cn";
 import type { VacancyHighlight } from "@/lib/types/resume";
 
 interface HighlightTextProps {
   text: string;
   highlights?: VacancyHighlight[];
   enabled?: boolean;
-  accentColor?: string;
+  activeRequirement?: string | null;
 }
 
 export function HighlightText({
   text,
   highlights = [],
   enabled = false,
+  activeRequirement = null,
 }: HighlightTextProps) {
   if (!enabled || !text || highlights.length === 0) {
     return <>{text}</>;
@@ -42,11 +44,22 @@ export function HighlightText({
           (h) => h.matchedText.toLowerCase() === part.toLowerCase(),
         );
         if (!match) return <React.Fragment key={index}>{part}</React.Fragment>;
+        const isActive =
+          Boolean(activeRequirement) &&
+          match.requirement.toLowerCase() === activeRequirement?.toLowerCase();
+
         return (
           <mark
             key={index}
+            data-highlight-req={match.requirement}
+            data-highlight-active={isActive ? "true" : undefined}
             title={`Совпадение с вакансией: ${match.requirement} (${match.reason})`}
-            className="rounded px-0.5 py-[1px] bg-emerald-200/80 text-emerald-950 ring-1 ring-emerald-500/40"
+            className={cn(
+              "rounded px-0.5 py-[1px] transition-all",
+              isActive
+                ? "bg-amber-300 text-amber-950 ring-2 ring-amber-500 shadow-sm"
+                : "bg-emerald-200/80 text-emerald-950 ring-1 ring-emerald-500/40",
+            )}
           >
             {part}
           </mark>

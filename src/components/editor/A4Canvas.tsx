@@ -22,6 +22,7 @@ interface A4CanvasProps {
   style: ResumeStyleConfig;
   highlights?: VacancyHighlight[];
   showHighlights: boolean;
+  activeRequirement?: string | null;
   zoom: "fit" | number;
   onCompactOnePage: () => void;
   onPatchData?: (updater: (prev: ResumeData) => ResumeData) => void;
@@ -42,6 +43,7 @@ export function A4Canvas({
   style,
   highlights = [],
   showHighlights,
+  activeRequirement = null,
   zoom,
   onCompactOnePage,
   onPatchData,
@@ -87,6 +89,16 @@ export function A4Canvas({
     observer.observe(host);
     return () => observer.disconnect();
   }, [recalculatePagination]);
+
+  React.useEffect(() => {
+    if (!showHighlights || !activeRequirement || !containerRef.current) return;
+    const target = containerRef.current.querySelector<HTMLElement>(
+      "[data-highlight-active='true']",
+    );
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [activeRequirement, showHighlights]);
 
   const scale = React.useMemo(() => {
     if (zoom !== "fit") return zoom;
@@ -186,6 +198,7 @@ export function A4Canvas({
                 style={style}
                 highlights={highlights}
                 showHighlights={showHighlights}
+                activeRequirement={activeRequirement}
                 onPatchData={onPatchData}
               />
             </div>
@@ -233,6 +246,7 @@ export function A4Canvas({
                           style={style}
                           highlights={highlights}
                           showHighlights={showHighlights}
+                          activeRequirement={activeRequirement}
                           onPatchData={slice.pageNumber === 1 ? onPatchData : undefined}
                         />
                       </div>

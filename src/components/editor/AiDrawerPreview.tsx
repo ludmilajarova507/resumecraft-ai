@@ -5,7 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Cpu,
-  ExternalLink,
+  FilePlus2,
   FileText,
   FileUp,
   Languages,
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { CoverLetterModal } from "@/components/ai/CoverLetterModal";
 import { DiffReviewModal } from "@/components/ai/DiffReviewModal";
+import { TrainerHandoffCard } from "@/components/ai/TrainerHandoffCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Tabs } from "@/components/ui/Tabs";
@@ -26,6 +27,7 @@ import type {
   AiAssistAction,
   AiDiffChange,
   AiDiffProposal,
+  AiProviderMeta,
   AiProvidersStatus,
   AiTone,
   AiTranslateTarget,
@@ -37,19 +39,31 @@ import type {
 } from "@/lib/types/resume";
 
 interface AiDrawerPreviewProps {
+  projectId: string;
   resumeData: ResumeData;
   vacancyAnalysis: VacancyAnalysis | null;
   showHighlights: boolean;
+  activeRequirement: string | null;
+  onSelectRequirement: (req: string | null) => void;
   onToggleHighlights: () => void;
+  onEnableHighlights: () => void;
+  onSaveVacancyAnalysis: (analysis: VacancyAnalysis) => void;
+  onCreateVacancyVersion: (vacancyTitle: string, analysis: VacancyAnalysis) => void;
   onApplyDiff: (changes: AiDiffChange[], actionTitle: string) => void;
   onClose?: () => void;
 }
 
 export function AiDrawerPreview({
+  projectId,
   resumeData,
   vacancyAnalysis,
   showHighlights,
+  activeRequirement,
+  onSelectRequirement,
   onToggleHighlights,
+  onEnableHighlights,
+  onSaveVacancyAnalysis,
+  onCreateVacancyVersion,
   onApplyDiff,
   onClose,
 }: AiDrawerPreviewProps) {
@@ -68,6 +82,8 @@ export function AiDrawerPreview({
   const [vacancyDraft, setVacancyDraft] = React.useState(
     vacancyAnalysis?.vacancyText ?? "",
   );
+  const [vacancyProviderMeta, setVacancyProviderMeta] =
+    React.useState<AiProviderMeta | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -137,8 +153,117 @@ export function AiDrawerPreview({
     }
   };
 
-  const notifyNextStep = (feature: string, step: number) => {
-    showToast(`${feature} подключается на Шаге ${step} плана разработки.`, "info");
+  const handleVacancyFileUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setBusyAction("upload_vacancy");
+    setErrorMsg(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/import/vacancy", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json()) as {
+        text?: string;
+        fileName?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.text) {
+        throw new Error(data.error ?? "Не удалось прочитать файл вакансии");
+      }
+      setVacancyDraft(data.text);
+      showToast(`Текст вакансии загружен из «${data.fileName ?? file.name}».`, "success");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Ошибка чтения файла";
+      setErrorMsg(message);
+      showToast(message, "warning");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const runVacancyAnalyze = async () => {
+    if (vacancyDraft.trim().length < 20) {
+      showToast("Вставьте описание вакансии (минимум 20 символов).", "warning");
+      return;
+    }
+
+    setBusyAction("vacancy_analyze");
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/ai/vacancy-analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeData,
+          vacancyText: vacancyDraft,
+          providerMode,
+        }),
+      });
+      const data = (await res.json()) as {
+        analysis?: VacancyAnalysis;
+        providerMeta?: AiProviderMeta;
+        error?: string;
+      };
+      if (!res.ok || !data.analysis) {
+        throw new Error(data.error ?? "Не удалось проанализировать вакансию");
+      }
+      onSaveVacancyAnalysis(data.analysis);
+      onEnableHighlights();
+      onSelectRequirement(null);
+      if (data.providerMeta) setVacancyProviderMeta(data.providerMeta);
+      showToast(
+        `Анализ завершён: совпадение ${data.analysis.matchPercent}%.`,
+        "success",
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Ошибка анализа вакансии";
+      setErrorMsg(message);
+      showToast(message, "warning");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const runVacancyAdapt = async () => {
+    const text = vacancyDraft.trim() || vacancyAnalysis?.vacancyText || "";
+    if (text.length < 20) {
+      showToast("Сначала вставьте описание вакансии.", "warning");
+      return;
+    }
+
+    setBusyAction("vacancy_adapt");
+    setErrorMsg(null);
+    try {
+      const res = await fetch("/api/ai/vacancy-adapt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeData,
+          vacancyText: text,
+          missingRequirements: vacancyAnalysis?.missingRequirements ?? [],
+          atsRecommendations: vacancyAnalysis?.atsRecommendations ?? [],
+          providerMode,
+        }),
+      });
+      const data = (await res.json()) as { proposal?: AiDiffProposal; error?: string };
+      if (!res.ok || !data.proposal) {
+        throw new Error(data.error ?? "Не удалось адаптировать резюме");
+      }
+      setProposal(data.proposal);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Ошибка адаптации";
+      setErrorMsg(message);
+      showToast(message, "warning");
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
@@ -170,42 +295,51 @@ export function AiDrawerPreview({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* Общий блок выбора LLM провайдера */}
+        <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <Cpu className="h-3.5 w-3.5 text-[var(--accent)]" />
+              Серверный LLM-роутер
+            </span>
+            <Badge variant="accent">Auto Fallback</Badge>
+          </div>
+
+          <select
+            aria-label="Выбор LLM-провайдера"
+            value={providerMode}
+            onChange={(e) => setProviderMode(e.target.value as AiProviderMode)}
+            className="h-8 w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)]"
+          >
+            <option value="auto">Авто: Gemini Hydrogen → Groq (fallback)</option>
+            <option value="gemini">Только Gemini Hydrogen</option>
+            <option value="groq">Только Groq (openai/gpt-oss-120b)</option>
+          </select>
+
+          {status && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px]">
+              <Badge variant={status.gemini.configured ? "success" : "warning"}>
+                Gemini: {status.gemini.configured ? "активен" : "нет ключа"}
+              </Badge>
+              <Badge variant={status.groq.configured ? "success" : "warning"}>
+                Groq: {status.groq.configured ? "активен" : "нет ключа"}
+              </Badge>
+            </div>
+          )}
+        </div>
+
+        {errorMsg && (
+          <div className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-3 text-xs text-[var(--text-primary)] space-y-1">
+            <div className="flex items-center gap-1.5 font-semibold text-[var(--warning)]">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span>Ответ сервера AI</span>
+            </div>
+            <p className="leading-relaxed">{errorMsg}</p>
+          </div>
+        )}
+
         {tab === "assistant" ? (
           <>
-            {/* Переключатель LLM провайдера и статусы */}
-            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                  <Cpu className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  Серверный LLM-роутер
-                </span>
-                <Badge variant="accent">Auto Fallback</Badge>
-              </div>
-
-              <select
-                aria-label="Выбор LLM-провайдера"
-                value={providerMode}
-                onChange={(e) => setProviderMode(e.target.value as AiProviderMode)}
-                className="h-8 w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 text-xs text-[var(--text-primary)]"
-              >
-                <option value="auto">Авто: Gemini Hydrogen → Groq (fallback)</option>
-                <option value="gemini">Только Gemini Hydrogen</option>
-                <option value="groq">Только Groq (openai/gpt-oss-120b)</option>
-              </select>
-
-              {status && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px]">
-                  <Badge variant={status.gemini.configured ? "success" : "warning"}>
-                    Gemini: {status.gemini.configured ? "активен" : "нет ключа"}
-                  </Badge>
-                  <Badge variant={status.groq.configured ? "success" : "warning"}>
-                    Groq: {status.groq.configured ? "активен" : "нет ключа"}
-                  </Badge>
-                </div>
-              )}
-            </div>
-
-            {/* Принцип честного AI */}
             <div className="flex items-start gap-2.5 rounded-lg border border-[var(--success)]/30 bg-[var(--success-soft)] p-3 text-xs text-[var(--text-primary)]">
               <ShieldCheck className="h-4 w-4 text-[var(--success)] shrink-0 mt-0.5" />
               <p className="leading-relaxed">
@@ -213,17 +347,6 @@ export function AiDrawerPreview({
               </p>
             </div>
 
-            {errorMsg && (
-              <div className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-soft)] p-3 text-xs text-[var(--text-primary)] space-y-1">
-                <div className="flex items-center gap-1.5 font-semibold text-[var(--warning)]">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  <span>Ответ сервера AI</span>
-                </div>
-                <p className="leading-relaxed">{errorMsg}</p>
-              </div>
-            )}
-
-            {/* Быстрые AI-действия */}
             <div className="space-y-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                 Редактура и улучшение
@@ -271,7 +394,6 @@ export function AiDrawerPreview({
               </Button>
             </div>
 
-            {/* Смена тональности */}
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 space-y-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                 Смена тональности
@@ -303,7 +425,6 @@ export function AiDrawerPreview({
               </div>
             </div>
 
-            {/* Перевод резюме */}
             <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 space-y-2">
               <span className="text-xs font-semibold text-[var(--text-secondary)] block">
                 Перевод резюме
@@ -339,7 +460,6 @@ export function AiDrawerPreview({
               </div>
             </div>
 
-            {/* Сопроводительное письмо */}
             <Button
               variant="primary"
               className="w-full"
@@ -356,47 +476,81 @@ export function AiDrawerPreview({
                 <span className="text-xs font-semibold text-[var(--text-secondary)]">
                   Описание вакансии
                 </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => notifyNextStep("Загрузка вакансии из PDF/DOCX", 4)}
-                >
-                  <FileUp className="h-3.5 w-3.5" />
+                <label className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer">
+                  {busyAction === "upload_vacancy" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <FileUp className="h-3.5 w-3.5" />
+                  )}
                   <span>PDF / DOCX</span>
-                </Button>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.txt"
+                    className="sr-only"
+                    onChange={handleVacancyFileUpload}
+                  />
+                </label>
               </div>
               <textarea
                 rows={4}
                 value={vacancyDraft}
                 onChange={(e) => setVacancyDraft(e.target.value)}
-                placeholder="Вставьте текст вакансии или загрузите файл..."
+                placeholder="Вставьте текст вакансии или загрузите файл PDF/DOCX..."
                 className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
               />
               <Button
                 variant="primary"
                 size="sm"
                 className="w-full"
-                onClick={() => notifyNextStep("Живой AI-анализ вакансии", 4)}
+                disabled={busyAction !== null}
+                onClick={runVacancyAnalyze}
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Проанализировать совпадение</span>
+                {busyAction === "vacancy_analyze" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {busyAction === "vacancy_analyze"
+                    ? "Анализ совпадения..."
+                    : "Проанализировать совпадение"}
+                </span>
               </Button>
             </div>
 
             {vacancyAnalysis ? (
               <div className="space-y-3 pt-2 border-t border-[var(--border-subtle)]">
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-primary)]">
-                      Совпадение с вакансией
-                    </span>
-                    <span className="font-mono-code text-lg font-bold text-[var(--success)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-[var(--text-primary)] block truncate">
+                        {vacancyAnalysis.vacancyTitle}
+                      </span>
+                      {vacancyProviderMeta && (
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          {vacancyProviderMeta.usedProvider === "gemini"
+                            ? "Gemini Hydrogen"
+                            : `Groq (${vacancyProviderMeta.model})`}
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={
+                        vacancyAnalysis.matchPercent >= 75
+                          ? "font-mono-code text-lg font-bold text-[var(--success)]"
+                          : "font-mono-code text-lg font-bold text-[var(--warning)]"
+                      }
+                    >
                       {vacancyAnalysis.matchPercent}%
                     </span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-[var(--border-subtle)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[var(--success)]"
+                      className={
+                        vacancyAnalysis.matchPercent >= 75
+                          ? "h-full rounded-full bg-[var(--success)]"
+                          : "h-full rounded-full bg-[var(--warning)]"
+                      }
                       style={{ width: `${vacancyAnalysis.matchPercent}%` }}
                     />
                   </div>
@@ -416,30 +570,76 @@ export function AiDrawerPreview({
                   </div>
                 </div>
 
-                <Button
-                  variant={showHighlights ? "primary" : "outline"}
-                  size="sm"
-                  className="w-full"
-                  onClick={onToggleHighlights}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>
-                    {showHighlights
-                      ? "Подсветка на листе включена"
-                      : "Подсветить совпадения на листе A4"}
-                  </span>
-                </Button>
+                <div className="grid grid-cols-1 gap-2">
+                  <Button
+                    variant={showHighlights ? "primary" : "outline"}
+                    size="sm"
+                    className="w-full"
+                    onClick={onToggleHighlights}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>
+                      {showHighlights
+                        ? "Подсветка на листе включена"
+                        : "Подсветить совпадения на листе A4"}
+                    </span>
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    disabled={busyAction !== null}
+                    onClick={runVacancyAdapt}
+                  >
+                    {busyAction === "vacancy_adapt" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Wand2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    )}
+                    <span>Адаптировать формулировки («До / После»)</span>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() =>
+                      onCreateVacancyVersion(
+                        vacancyAnalysis.vacancyTitle,
+                        vacancyAnalysis,
+                      )
+                    }
+                  >
+                    <FilePlus2 className="h-3.5 w-3.5" />
+                    <span>Сохранить отдельной версией под вакансию</span>
+                  </Button>
+                </div>
 
                 <div>
-                  <span className="text-xs font-semibold text-[var(--success)] block mb-1.5">
+                  <span className="text-xs font-semibold text-[var(--success)] block mb-1">
                     Совпавшие требования ({vacancyAnalysis.matchedRequirements.length})
                   </span>
+                  <p className="text-[10px] text-[var(--text-muted)] mb-1.5">
+                    Нажмите на требование, чтобы подсветить фрагмент прямо на листе A4:
+                  </p>
                   <div className="flex flex-wrap gap-1">
-                    {vacancyAnalysis.matchedRequirements.map((req, idx) => (
-                      <Badge key={idx} variant="success">
-                        {req}
-                      </Badge>
-                    ))}
+                    {vacancyAnalysis.matchedRequirements.map((req, idx) => {
+                      const isActive = activeRequirement === req;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => {
+                            onEnableHighlights();
+                            onSelectRequirement(isActive ? null : req);
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <Badge variant={isActive ? "accent" : "success"}>{req}</Badge>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -467,27 +667,19 @@ export function AiDrawerPreview({
                   </ul>
                 </div>
 
-                <div className="rounded-lg border border-[var(--accent)]/30 bg-[var(--accent-soft)] p-3 space-y-2">
-                  <div className="text-xs font-semibold text-[var(--text-primary)]">
-                    Подготовиться по пробелам в AI-тренажёре
-                  </div>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    Передайте должность, вакансию и недостающие навыки в SkillForge AI или Telegram-бот для практики собеседования.
-                  </p>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => notifyNextStep("Передача пробелов в AI-тренажёр", 4)}
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    <span>Перейти к тренировке пробелов</span>
-                  </Button>
-                </div>
+                {(vacancyAnalysis.matchPercent < 100 ||
+                  vacancyAnalysis.missingRequirements.length > 0) && (
+                  <TrainerHandoffCard
+                    projectId={projectId}
+                    role={resumeData.targetRole}
+                    candidateName={resumeData.personal.fullName}
+                    analysis={vacancyAnalysis}
+                  />
+                )}
               </div>
             ) : (
               <p className="text-xs text-[var(--text-muted)] pt-2">
-                Откройте проект «Версия под Яндекс • Lead React» или проанализируйте текст вакансии на Шаге 4.
+                Вставьте текст вакансии или загрузите PDF/DOCX, чтобы получить процент совпадения, ATS-советы, подсветку на листе и ссылку в AI-тренажёр.
               </p>
             )}
           </>
@@ -507,7 +699,7 @@ export function AiDrawerPreview({
         open={coverLetterOpen}
         onClose={() => setCoverLetterOpen(false)}
         resumeData={resumeData}
-        defaultVacancyText={vacancyAnalysis?.vacancyText ?? ""}
+        defaultVacancyText={vacancyDraft || vacancyAnalysis?.vacancyText || ""}
         providerMode={providerMode}
       />
     </aside>
