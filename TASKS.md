@@ -32,11 +32,11 @@
 
 ## Шаг 3. Серверный AI-слой (Gemini Hydrogen + Groq fallback), AI-ассистент и сравнение «До / После»
 
-- [ ] **3.1** Подготовить подробную пошаговую инструкцию получения API-ключей **Google Gemini API** (`gemini-4-hydrogen`) и **Groq API** (`openai/gpt-oss-120b`) и заполнения `.env.local`.
-- [ ] **3.2** Реализовать серверные клиенты `src/lib/ai/gemini.ts` (`@google/genai`, Interactions API `gemini-4-hydrogen`) и `src/lib/ai/groq.ts` (`openai/gpt-oss-120b`), единый роутер `src/lib/ai/router.ts` с автоматическим fallback, ручным переключением провайдера, анти-галлюцинационной проверкой и endpoint `GET /api/ai/status`.
-- [ ] **3.3** Реализовать серверные Route Handlers для AI-инструментов (`POST /api/ai/assist`, `POST /api/ai/translate`, `POST /api/ai/cover-letter`) с Zod-схемами и строгим запретом на выдумывание опыта, должностей, навыков и цифр.
-- [ ] **3.4** Реализовать UI-панель AI-ассистента (выбор режима провайдера `Авто / Gemini / Groq`, генерация и улучшение формулировок, исправление ошибок, смена тональности, перевод резюме, генерация сопроводительного письма) и окно сравнения **«До / После»** с выборочным принятием правок.
-- [ ] **3.5** Проверить работу обоих провайдеров и сценарий fallback, затем выполнить `npm run lint`, `npm run typecheck`, `npm run build`.
+- [x] **3.1** Подготовить подробную пошаговую инструкцию получения API-ключей **Google Gemini API** (`gemini-4-hydrogen`) и **Groq API** (`openai/gpt-oss-120b`) и заполнения `.env.local`.
+- [x] **3.2** Реализовать серверные клиенты `src/lib/ai/gemini.ts` (`@google/genai`, Interactions API `gemini-4-hydrogen`) и `src/lib/ai/groq.ts` (`openai/gpt-oss-120b`), единый роутер `src/lib/ai/router.ts` с автоматическим fallback, ручным переключением провайдера, анти-галлюцинационной проверкой и endpoint `GET /api/ai/status`.
+- [x] **3.3** Реализовать серверные Route Handlers для AI-инструментов (`POST /api/ai/assist`, `POST /api/ai/translate`, `POST /api/ai/cover-letter`) с Zod-схемами и строгим запретом на выдумывание опыта, должностей, навыков и цифр.
+- [x] **3.4** Реализовать UI-панель AI-ассистента (выбор режима провайдера `Авто / Gemini / Groq`, генерация и улучшение формулировок, исправление ошибок, смена тональности, перевод резюме, генерация сопроводительного письма) и окно сравнения **«До / После»** с выборочным принятием правок.
+- [x] **3.5** Проверить работу обоих провайдеров и сценарий fallback, затем выполнить `npm run lint`, `npm run typecheck`, `npm run build`.
 
 ---
 
