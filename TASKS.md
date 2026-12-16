@@ -62,11 +62,11 @@
 
 ## Шаг 6. Облачная публикация портфолио (`/p/[slug]`) на Neon PostgreSQL (Vercel-ready)
 
-- [ ] **6.1** Подготовить подробную пошаговую инструкцию создания облачной базы данных **Neon PostgreSQL** и добавления `DATABASE_URL` в `.env.local`.
-- [ ] **6.2** Настроить `@neondatabase/serverless` и `drizzle-orm` (`src/lib/db/index.ts`, `drizzle.config.ts`), описать таблицы `published_portfolios` и `trainer_handoffs_log` в `src/lib/db/schema.ts`, выполнить миграцию (`drizzle-kit push`) и реализовать репозиторий с локальным файловым fallback (`.local-data/portfolios.json`).
-- [ ] **6.3** Реализовать Route Handlers публикации и управления портфолио (`POST /api/portfolio/publish`, `GET/PATCH/DELETE /api/portfolio/[slug]`) с генерацией уникального `slug`, проверкой `editToken` и валидацией размера снапшота.
-- [ ] **6.4** Реализовать публичную SSR-страницу `/p/[slug]` (OpenGraph-метаданные, рендер выбранного шаблона, счётчик просмотров, рабочая кнопка скачивания PDF-резюме `/api/portfolio/[slug]/pdf`) и модальное окно публикации/копирования ссылки в `/portfolio/[id]`.
-- [ ] **6.5** Выполнить проверки `npm run lint`, `npm run typecheck`, `npm run build`.
+- [x] **6.1** Подготовить подробную пошаговую инструкцию создания облачной базы данных **Neon PostgreSQL** и добавления `DATABASE_URL` в `.env.local`.
+- [x] **6.2** Настроить `@neondatabase/serverless` и `drizzle-orm` (`src/lib/db/index.ts`, `drizzle.config.ts`), описать таблицы `published_portfolios` и `trainer_handoffs_log` в `src/lib/db/schema.ts`, выполнить миграцию (`drizzle-kit push`) и реализовать репозиторий с локальным файловым fallback (`.local-data/portfolios.json`).
+- [x] **6.3** Реализовать Route Handlers публикации и управления портфолио (`POST /api/portfolio/publish`, `GET/PATCH/DELETE /api/portfolio/[slug]`) с генерацией уникального `slug`, проверкой `editToken` и валидацией размера снапшота.
+- [x] **6.4** Реализовать публичную SSR-страницу `/p/[slug]` (OpenGraph-метаданные, рендер выбранного шаблона, счётчик просмотров, рабочая кнопка скачивания PDF-резюме `/api/portfolio/[slug]/pdf`) и модальное окно публикации/копирования ссылки в `/portfolio/[id]`.
+- [x] **6.5** Выполнить проверки `npm run lint`, `npm run typecheck`, `npm run build`.
 
 ---
 

@@ -82,6 +82,10 @@ interface ProjectsStoreState {
     vacancyTitle: string,
     analysis: VacancyAnalysis | null,
   ) => ResumeProject | null;
+  setPublishedInfo: (
+    projectId: string,
+    info: { publishedSlug: string | null; editToken: string | null },
+  ) => void;
 }
 
 const MAX_HISTORY_STEPS = 60;
@@ -588,6 +592,22 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => {
         .then(() => set({ saveStatus: "saved", lastSavedAt: new Date().toISOString() }))
         .catch(() => set({ saveStatus: "error" }));
       return cloned;
+    },
+
+    setPublishedInfo: (projectId, info) => {
+      set((state) => ({
+        projects: state.projects.map((item) =>
+          item.id === projectId
+            ? {
+                ...item,
+                publishedSlug: info.publishedSlug,
+                editToken: info.editToken,
+                updatedAt: new Date().toISOString(),
+              }
+            : item,
+        ),
+      }));
+      scheduleProjectSave(projectId);
     },
   };
 });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { logTrainerHandoffToDb } from "@/lib/db/portfolio-repo";
 import { sendHandoffToTrainer } from "@/lib/trainer/client";
 
 const TrainerHandoffRequestSchema = z.object({
@@ -26,6 +27,15 @@ export async function POST(request: Request) {
     }
 
     const result = await sendHandoffToTrainer(parsed.data);
+    void logTrainerHandoffToDb({
+      projectId: parsed.data.projectId,
+      role: parsed.data.role,
+      matchPercent: parsed.data.matchPercent,
+      missingSkills: parsed.data.missingSkills,
+      shortCode: result.shortCode,
+      webUrl: result.webUrl,
+      telegramUrl: result.telegramUrl,
+    });
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(

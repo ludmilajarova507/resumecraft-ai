@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ExternalLink,
   FolderKanban,
   Globe,
   Laptop,
@@ -14,8 +15,8 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { PortfolioSiteRenderer } from "@/components/templates/portfolio/PortfolioSiteRenderer";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
@@ -23,6 +24,7 @@ import { buildPortfolioZipBlob, slugifyTitle } from "@/lib/export/zip/portfolio-
 import { useProjectsStore } from "@/lib/store/projects-store";
 import { DevicePreviewFrame, type PreviewDevice } from "./DevicePreviewFrame";
 import { PortfolioCustomizer } from "./PortfolioCustomizer";
+import { PublishModal } from "./PublishModal";
 
 interface PortfolioBuilderProps {
   projectId: string;
@@ -35,6 +37,7 @@ export function PortfolioBuilder({ projectId }: PortfolioBuilderProps) {
     hydrated,
     updatePortfolioConfig,
     updateResumeData,
+    setPublishedInfo,
   } = useProjectsStore();
 
   const project = projects.find((item) => item.id === projectId);
@@ -142,6 +145,20 @@ export function PortfolioBuilder({ projectId }: PortfolioBuilderProps) {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {project.publishedSlug && (
+            <a
+              href={`/p/${project.publishedSlug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden xl:inline-flex"
+            >
+              <Badge variant="success" className="cursor-pointer hover:opacity-85">
+                /p/{project.publishedSlug}
+                <ExternalLink className="h-3 w-3 ml-1" />
+              </Badge>
+            </a>
+          )}
+
           <Button
             variant="outline"
             size="sm"
@@ -219,9 +236,14 @@ export function PortfolioBuilder({ projectId }: PortfolioBuilderProps) {
             <PortfolioSiteRenderer
               resumeData={project.resumeData}
               config={project.portfolioConfig}
+              downloadResumeHref={
+                project.publishedSlug
+                  ? `/api/portfolio/${project.publishedSlug}/pdf`
+                  : undefined
+              }
               onDownloadResumeClick={() =>
                 showToast(
-                  "Прямая ссылка на скачивание векторного PDF будет активна после публикации (Шаги 6–7).",
+                  "Опубликуйте сайт или скачайте векторный PDF прямо из редактора резюме.",
                   "info",
                 )
               }
@@ -230,22 +252,12 @@ export function PortfolioBuilder({ projectId }: PortfolioBuilderProps) {
         </section>
       </div>
 
-      <Modal
+      <PublishModal
         open={publishModalOpen}
         onClose={() => setPublishModalOpen(false)}
-        title="Публикация портфолио по ссылке"
-        subtitle="Облачное сохранение в Neon PostgreSQL и публичная страница /p/[slug] подключаются на следующем Шаге 6."
-        maxWidthClass="max-w-md"
-        footer={
-          <Button variant="primary" onClick={() => setPublishModalOpen(false)}>
-            Понятно
-          </Button>
-        }
-      >
-        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-          Сейчас вы уже можете полностью настроить шаблон, цвета, порядок секций, обложки и скачать готовый автономный сайт кнопкой <strong>«Экспорт ZIP»</strong>. На Шаге 6 мы подключим облачную публикацию по уникальному URL <code>/p/{slugPreview}</code>.
-        </p>
-      </Modal>
+        project={project}
+        onPublished={(info) => setPublishedInfo(project.id, info)}
+      />
     </div>
   );
 }
