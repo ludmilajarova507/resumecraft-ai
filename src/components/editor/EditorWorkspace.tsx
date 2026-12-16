@@ -20,6 +20,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
+import { applyDiffChangesToResume } from "@/lib/ai/apply-diff";
 import { computeCompactedStyle } from "@/lib/resume/pagination";
 import { useProjectsStore } from "@/lib/store/projects-store";
 import { A4Canvas } from "./A4Canvas";
@@ -414,9 +415,19 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
           )}
         >
           <AiDrawerPreview
+            resumeData={project.resumeData}
             vacancyAnalysis={project.vacancyAnalysis}
             showHighlights={showHighlights}
             onToggleHighlights={() => setShowHighlights((v) => !v)}
+            onApplyDiff={(changes, actionTitle) => {
+              createSnapshot(project.id, `До AI: ${actionTitle}`);
+              updateResumeData(
+                project.id,
+                (prev) => applyDiffChangesToResume(prev, changes),
+                { historyMode: "immediate" },
+              );
+              showToast(`Применено правок: ${changes.length}`, "success");
+            }}
             onClose={() => setAiOpen(false)}
           />
         </section>
