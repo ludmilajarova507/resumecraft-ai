@@ -53,6 +53,11 @@ interface ProjectsStoreState {
 
   hydrateFromDb: () => Promise<void>;
   createProject: (input: CreateProjectInput) => ResumeProject;
+  createProjectFromResumeData: (input: {
+    title: string;
+    templateId: TemplateId;
+    resumeData: ResumeData;
+  }) => ResumeProject;
   duplicateProject: (id: string) => ResumeProject | null;
   renameProject: (id: string, title: string) => void;
   deleteProject: (id: string) => void;
@@ -275,6 +280,43 @@ export const useProjectsStore = create<ProjectsStoreState>((set, get) => {
         updatedAt: now,
       };
 
+      set((state) => ({
+        projects: [created, ...state.projects],
+        saveStatus: "saving",
+      }));
+      void saveProjectToDb(created)
+        .then(() => set({ saveStatus: "saved", lastSavedAt: new Date().toISOString() }))
+        .catch(() => set({ saveStatus: "error" }));
+      return created;
+    },
+
+    createProjectFromResumeData: ({ title, templateId, resumeData }) => {
+      const now = new Date().toISOString();
+      const styleConfig = createDefaultStyleConfig(templateId);
+      const created: ResumeProject = {
+        id: makeId("prj"),
+        title: title.trim() || "Импортированное резюме",
+        parentProjectId: null,
+        targetVacancyLabel: null,
+        resumeData: cloneData(resumeData),
+        styleConfig,
+        portfolioConfig: createDefaultPortfolioConfig(),
+        vacancyAnalysis: null,
+        snapshots: [
+          {
+            id: makeId("snap"),
+            label: "Импорт из файла",
+            createdAt: now,
+            templateId,
+            resumeData: cloneData(resumeData),
+            styleConfig: cloneData(styleConfig),
+          },
+        ],
+        publishedSlug: null,
+        editToken: null,
+        createdAt: now,
+        updatedAt: now,
+      };
       set((state) => ({
         projects: [created, ...state.projects],
         saveStatus: "saving",

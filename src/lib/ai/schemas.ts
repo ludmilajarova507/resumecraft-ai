@@ -128,3 +128,111 @@ export const VacancyAdaptRequestSchema = z.object({
   atsRecommendations: z.array(z.string()).optional().default([]),
   providerMode: ProviderModeSchema,
 });
+
+export const ImportedResumeAiOutputSchema = z.object({
+  personal: z
+    .object({
+      fullName: z.string().default(""),
+      city: z.string().default(""),
+      workFormat: z.string().default(""),
+      phone: z.string().default(""),
+      email: z.string().default(""),
+      telegram: z.string().optional(),
+      website: z.string().optional(),
+      socials: z
+        .array(
+          z.object({
+            network: z.string().default("Link"),
+            label: z.string().default(""),
+            url: z.string().default(""),
+          }),
+        )
+        .default([]),
+    })
+    .default({
+      fullName: "",
+      city: "",
+      workFormat: "",
+      phone: "",
+      email: "",
+      socials: [],
+    }),
+  targetRole: z.string().default(""),
+  salaryExpectation: z.string().optional(),
+  summary: z.string().default(""),
+  experience: z
+    .array(
+      z.object({
+        company: z.string().default(""),
+        position: z.string().default(""),
+        location: z.string().optional(),
+        startDate: z.string().default(""),
+        endDate: z.string().default(""),
+        isCurrent: z.boolean().default(false),
+        bullets: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
+  education: z
+    .array(
+      z.object({
+        institution: z.string().default(""),
+        degree: z.string().default(""),
+        field: z.string().default(""),
+        startDate: z.string().default(""),
+        endDate: z.string().default(""),
+      }),
+    )
+    .default([]),
+  courses: z
+    .array(
+      z.object({
+        name: z.string().default(""),
+        provider: z.string().default(""),
+        year: z.string().default(""),
+        credentialUrl: z.string().optional(),
+      }),
+    )
+    .default([]),
+  skills: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        category: z.string().default("Основное"),
+      }),
+    )
+    .default([]),
+  languages: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        level: z.string().default(""),
+      }),
+    )
+    .default([]),
+  projects: z
+    .array(
+      z.object({
+        name: z.string().default(""),
+        role: z.string().default(""),
+        period: z.string().default(""),
+        techStack: z.array(z.string()).default([]),
+        description: z.string().default(""),
+        demoUrl: z.string().optional(),
+        repoUrl: z.string().optional(),
+      }),
+    )
+    .default([]),
+  recommendations: z
+    .array(
+      z.object({
+        author: z.string().default(""),
+        position: z.string().default(""),
+        company: z.string().default(""),
+        contact: z.string().optional(),
+        text: z.string().default(""),
+      }),
+    )
+    .default([]),
+  warnings: z.array(z.string()).default([]),
+});

@@ -24,6 +24,7 @@ export function DashboardClient() {
   const {
     projects,
     createProject,
+    createProjectFromResumeData,
     duplicateProject,
     renameProject,
     deleteProject,
@@ -209,7 +210,15 @@ export function DashboardClient() {
         }}
       />
 
-      <ImportResumeModal open={importOpen} onClose={() => setImportOpen(false)} />
+      <ImportResumeModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(payload) => {
+          const created = createProjectFromResumeData(payload);
+          setImportOpen(false);
+          router.push(`/editor/${created.id}`);
+        }}
+      />
 
       <VersionHistoryDrawer
         project={historyProject}

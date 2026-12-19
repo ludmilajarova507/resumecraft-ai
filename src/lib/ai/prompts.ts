@@ -250,3 +250,64 @@ ${JSON.stringify(fields, null, 2)}`;
 
   return { systemPrompt, userPrompt };
 }
+
+export function buildImportResumePrompts(rawText: string): {
+  systemPrompt: string;
+  userPrompt: string;
+} {
+  const systemPrompt = `Ты — парсер резюме для конструктора ResumeCraft AI.
+${ANTI_HALLUCINATION_RULES}
+
+Задача: извлеки из сырого текста резюме структурированные данные в JSON.
+- Не придумывай отсутствующие данные. Если поля нет в тексте — оставь пустую строку "" или пустой массив [].
+- Обязанности и достижения в опыте разбивай на аккуратные отдельные строки в bullets[].
+- В warnings[] добавь замечания, если какие-то важные поля (например, даты или контакты) распознаны неполностью.
+
+Формат ответа (строго JSON):
+{
+  "personal": {
+    "fullName": "",
+    "city": "",
+    "workFormat": "",
+    "phone": "",
+    "email": "",
+    "telegram": "",
+    "website": "",
+    "socials": [{ "network": "GitHub", "label": "", "url": "" }]
+  },
+  "targetRole": "",
+  "salaryExpectation": "",
+  "summary": "",
+  "experience": [
+    {
+      "company": "",
+      "position": "",
+      "location": "",
+      "startDate": "",
+      "endDate": "",
+      "isCurrent": false,
+      "bullets": ["..."]
+    }
+  ],
+  "education": [
+    { "institution": "", "degree": "", "field": "", "startDate": "", "endDate": "" }
+  ],
+  "courses": [
+    { "name": "", "provider": "", "year": "", "credentialUrl": "" }
+  ],
+  "skills": [
+    { "name": "TypeScript", "category": "Языки" }
+  ],
+  "languages": [
+    { "name": "Английский", "level": "B2" }
+  ],
+  "projects": [
+    { "name": "", "role": "", "period": "", "techStack": [], "description": "", "demoUrl": "", "repoUrl": "" }
+  ],
+  "recommendations": [],
+  "warnings": []
+}`;
+
+  const userPrompt = `ИСХОДНЫЙ ТЕКСТ РЕЗЮМЕ:\n${rawText.slice(0, 18000)}`;
+  return { systemPrompt, userPrompt };
+}

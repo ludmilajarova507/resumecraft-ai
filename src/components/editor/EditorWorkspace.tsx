@@ -10,6 +10,7 @@ import {
   Globe,
   Highlighter,
   History,
+  Loader2,
   Redo2,
   Sparkles,
   Undo2,
@@ -23,6 +24,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/components/ui/cn";
 import { applyDiffChangesToResume } from "@/lib/ai/apply-diff";
+import { slugifyTitle } from "@/lib/export/zip/portfolio-zip";
 import { computeCompactedStyle } from "@/lib/resume/pagination";
 import { useProjectsStore } from "@/lib/store/projects-store";
 import { A4Canvas } from "./A4Canvas";
@@ -87,6 +89,9 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
     null,
   );
   const [exportMenuOpen, setExportMenuOpen] = React.useState(false);
+  const [exportingFormat, setExportingFormat] = React.useState<"pdf" | "docx" | null>(
+    null,
+  );
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [snapshotModalOpen, setSnapshotModalOpen] = React.useState(false);
   const [snapshotLabel, setSnapshotLabel] = React.useState("");
@@ -156,6 +161,47 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
       historyMode: "immediate",
     });
     showToast("Отступы и кегль уплотнены под один лист A4.", "success");
+  };
+
+  const handleExport = async (format: "pdf" | "docx") => {
+    setExportMenuOpen(false);
+    setExportingFormat(format);
+    try {
+      const baseName = project.resumeData.personal.fullName || project.title;
+      const res = await fetch(`/api/export/${format}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          resumeData: project.resumeData,
+          styleConfig: project.styleConfig,
+          fileName: baseName,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? `Не удалось экспортировать ${format.toUpperCase()}`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${slugifyTitle(baseName)}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(
+        format === "pdf"
+          ? "Векторный PDF (A4) сформирован и скачан."
+          : "Редактируемый DOCX сформирован и скачан.",
+        "success",
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Ошибка экспорта файла",
+        "warning",
+      );
+    } finally {
+      setExportingFormat(null);
+    }
   };
 
   const saveLabel =
@@ -278,35 +324,32 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             <Button
               variant="outline"
               size="sm"
+              disabled={exportingFormat !== null}
               onClick={() => setExportMenuOpen((v) => !v)}
             >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Экспорт</span>
+              {exportingFormat ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {exportingFormat
+                  ? `Экспорт ${exportingFormat.toUpperCase()}...`
+                  : "Экспорт"}
+              </span>
             </Button>
             {exportMenuOpen && (
-              <div className="absolute right-0 top-9 z-30 w-52 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 shadow-[var(--shadow-md)]">
+              <div className="absolute right-0 top-9 z-30 w-56 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1 shadow-[var(--shadow-md)]">
                 <button
                   type="button"
-                  onClick={() => {
-                    setExportMenuOpen(false);
-                    showToast(
-                      "Векторный экспорт PDF с кириллицей подключается на Шаге 7.",
-                      "info",
-                    );
-                  }}
+                  onClick={() => void handleExport("pdf")}
                   className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-muted)] cursor-pointer"
                 >
                   Скачать векторный PDF (A4)
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setExportMenuOpen(false);
-                    showToast(
-                      "Экспорт в редактируемый DOCX подключается на Шаге 7.",
-                      "info",
-                    );
-                  }}
+                  onClick={() => void handleExport("docx")}
                   className="w-full px-3 py-2 text-left text-xs hover:bg-[var(--bg-surface-muted)] cursor-pointer"
                 >
                   Скачать редактируемый DOCX
